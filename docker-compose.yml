@@ -1,0 +1,18 @@
+services:
+  rocketmq-dash:
+    image: ghcr.io/kouleen/rocketmq-dash:latest
+    container_name: rocketmq-dash
+    environment:
+      - ROCKETMQ_NAMESRV_ADDR=${ROCKETMQ_NAMESRV_ADDR}
+      - ROCKETMQ_DASH_LISTEN=${ROCKETMQ_DASH_LISTEN}
+      - ROCKETMQ_DASH_MODE=${ROCKETMQ_DASH_MODE}
+      - ROCKETMQ_DASH_REFRESH=${ROCKETMQ_DASH_REFRESH}
+      - ROCKETMQ_DASH_TIMEOUT_MS=${ROCKETMQ_DASH_TIMEOUT_MS}
+    ports:
+      - "8080:8080"
+    networks:
+      - rocket-internal
+
+networks:
+  rocket-internal:
+    external: true

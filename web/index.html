@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RocketMQ Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar card">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+          <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
+          <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
+          <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>RocketMQ Dashboard</h1>
+        <p class="subtitle">RocketMQ 集群可视化运维看板</p>
+      </div>
+    </div>
+    <div class="top-meta">
+      <span id="modeBadge" class="badge badge-mode">--</span>
+      <span id="connBadge" class="badge badge-conn state-connecting">
+        <i class="dot"></i><span id="connText">连接中</span>
+      </span>
+      <span id="nsAddr" class="meta-item" title="NameServer 地址">--</span>
+      <span id="updatedAt" class="meta-item">更新于 --:--:--</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="data-error hidden" id="dataError" role="alert">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div class="data-error-text">
+        <strong>无法连接 RocketMQ 集群</strong>
+        <span id="dataErrorMsg">正在重试…</span>
+      </div>
+    </div>
+    <section class="stats-grid" id="statsGrid" aria-label="集群概览"></section>
+
+    <section class="chart-grid" id="chartGrid" aria-label="消息生产与消费趋势">
+      <article class="chart-card card" id="chartPut"></article>
+      <article class="chart-card card" id="chartGet"></article>
+      <article class="chart-card card" id="chartCum"></article>
+    </section>
+
+    <nav class="tabs card" role="tablist">
+      <button class="tab active" role="tab" data-tab="brokers">Broker 集群</button>
+      <button class="tab" role="tab" data-tab="messages">消息浏览</button>
+      <button class="tab" role="tab" data-tab="topics">Topic 管理</button>
+      <button class="tab" role="tab" data-tab="groups">消费组</button>
+    </nav>
+
+    <section class="panel card" id="panel-brokers" role="tabpanel">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Broker</th><th>集群</th><th>地址</th><th>角色</th>
+              <th>版本</th><th>发送 TPS</th><th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="brokerTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel card hidden" id="panel-messages" role="tabpanel">
+      <div class="filter-bar">
+        <div class="filter-item">
+          <label for="msgTopic">Topic</label>
+          <select id="msgTopic"></select>
+        </div>
+        <div class="filter-item">
+          <label for="msgGroup">消费组（判定消费状态）</label>
+          <select id="msgGroup"></select>
+        </div>
+        <div class="filter-item">
+          <label for="msgQueue">队列</label>
+          <select id="msgQueue"></select>
+        </div>
+        <div class="filter-item">
+          <label for="msgPosition">位置</label>
+          <select id="msgPosition">
+            <option value="latest">最新消息</option>
+            <option value="earliest">最早消息</option>
+          </select>
+        </div>
+        <div class="filter-item">
+          <label for="msgLimit">条数</label>
+          <select id="msgLimit">
+            <option value="8">8</option>
+            <option value="16" selected>16</option>
+            <option value="32">32</option>
+            <option value="64">64</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="msgQueryBtn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          查询消息
+        </button>
+        <button class="btn" id="msgSendBtn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          发送消息
+        </button>
+        <button class="btn" id="msgExactToggleBtn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          精确查询
+        </button>
+        <label class="auto-switch" for="msgAuto">
+          <input type="checkbox" id="msgAuto" checked />
+          <span>自动刷新</span>
+        </label>
+      </div>
+      <div class="exact-bar hidden" id="msgExactBar">
+        <div class="filter-item">
+          <label for="msgExactMode">查询方式</label>
+          <select id="msgExactMode">
+            <option value="id">按 MsgID 查询</option>
+            <option value="key">按 Keys 查询</option>
+          </select>
+        </div>
+        <div class="filter-item exact-pane" id="paneExactId">
+          <label for="msgExactId">MsgID（offsetMsgId）</label>
+          <input type="text" id="msgExactId" class="exact-input" placeholder="粘贴消息详情中的 MsgID，回车查询" />
+        </div>
+        <div class="filter-item exact-pane hidden" id="paneExactTopic">
+          <label for="msgExactTopic">Topic</label>
+          <select id="msgExactTopic"></select>
+        </div>
+        <div class="filter-item exact-pane hidden" id="paneExactKey">
+          <label for="msgExactKey">Key（消息 KEYS 属性）</label>
+          <input type="text" id="msgExactKey" class="exact-input" placeholder="生产时写入的业务 Key，回车查询" />
+        </div>
+        <div class="filter-item exact-pane hidden" id="paneExactRange">
+          <label for="msgExactRange">时间范围</label>
+          <select id="msgExactRange">
+            <option value="3600000">最近 1 小时</option>
+            <option value="21600000">最近 6 小时</option>
+            <option value="86400000" selected>最近 24 小时</option>
+            <option value="259200000">最近 3 天</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="msgExactQueryBtn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          查询
+        </button>
+        <button class="btn" id="msgExactBackBtn">返回浏览</button>
+      </div>
+      <div class="msg-meta" id="msgMeta">选择 Topic 与消费组后点击「查询消息」</div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>消费状态</th><th>队列</th><th>Queue Offset</th><th>Tag</th><th>Keys</th>
+              <th>消息体预览</th><th>发送时间</th><th class="col-actions">操作</th>
+            </tr>
+          </thead>
+          <tbody id="msgTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel card hidden" id="panel-topics" role="tabpanel">
+      <div class="panel-toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="topicSearch" type="search" placeholder="搜索 Topic 名称…" autocomplete="off" />
+        </div>
+        <button class="btn btn-primary" id="createTopicBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          新建 Topic
+        </button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Topic</th><th>类型</th><th>分布 Broker</th><th class="col-actions">操作</th></tr>
+          </thead>
+          <tbody id="topicTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel card hidden" id="panel-groups" role="tabpanel">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>消费组</th><th>消费开关</th><th>最大重试</th><th>所属 Broker</th><th class="col-actions">操作</th></tr>
+          </thead>
+          <tbody id="groupTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-mask hidden" id="modalMask">
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="modal-header">
+        <h3 id="modalTitle">详情</h3>
+        <button class="modal-close" id="modalClose" aria-label="关闭">&times;</button>
+      </header>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
